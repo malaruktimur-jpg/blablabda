@@ -1,0 +1,989 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Mine-Louge</title>
+<script src="https://unpkg.com/@tonconnect/ui@2.0.6/dist/tonconnect-ui.min.js"></script>
+<script src="config/config.js"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Rajdhani:wght@400;600;700&display=swap');
+:root{
+  --bg:#080808;--bg2:#0e0e0e;--card:#161616;--card2:#1e1e1e;--border:#2a2a2a;
+  --accent:#c0000d;--accent2:#e8001a;--neon:#ff2233;--ng:rgba(255,34,51,.35);
+  --gold:#f59e0b;--gg:rgba(245,158,11,.3);--green:#10b981;--red:#ef4444;
+  --text:#e8e8e8;--muted:#555;--muted2:#888;
+  --fp:'Press Start 2P',monospace;--ff:'Rajdhani',sans-serif;
+}
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--text);font-family:var(--ff)}
+#app{display:flex;flex-direction:column;height:100vh;height:100dvh;overflow:hidden}
+.screen{display:none;flex-direction:column;flex:1;overflow:hidden}
+.screen.active{display:flex}
+.scroll{flex:1;overflow-y:auto;overflow-x:hidden}
+.scroll::-webkit-scrollbar{display:none}
+
+/* ── LOADING ── */
+#loader{position:fixed;inset:0;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;z-index:999}
+#loader.gone{display:none}
+.ld-logo{font-family:var(--fp);font-size:11px;color:var(--neon);text-shadow:0 0 16px var(--ng)}
+.ld-spin{width:30px;height:30px;border:3px solid var(--border);border-top-color:var(--neon);border-radius:50%;animation:spin .7s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* ── HEADER ── */
+.hd{display:flex;align-items:center;gap:10px;padding:10px 14px;background:var(--bg2);border-bottom:1px solid var(--border);min-height:56px;position:relative;z-index:10;flex-shrink:0}
+.hd-menu{width:36px;height:36px;border-radius:10px;background:var(--card);border:1px solid var(--border);display:flex;align-items:center;justify-content:center;cursor:pointer;flex-shrink:0;transition:all .15s}
+.hd-menu:active{background:var(--accent);border-color:var(--accent)}
+.hd-logo{font-family:var(--fp);font-size:8px;letter-spacing:1px;flex:1;text-align:center}
+.hd-logo .lm{color:#f0f0f0;text-shadow:0 0 8px rgba(255,255,255,.12)}
+.hd-logo .ld2{color:#444}
+.hd-logo .ll{color:var(--neon);text-shadow:0 0 14px var(--ng)}
+.hd-r{display:flex;align-items:center;gap:8px;flex-shrink:0}
+.av{width:34px;height:34px;border-radius:50%;border:2px solid var(--accent);background:var(--card2);display:flex;align-items:center;justify-content:center;font-size:15px;overflow:hidden;flex-shrink:0}
+.av img{width:100%;height:100%;object-fit:cover;border-radius:50%}
+.uname{font-size:13px;font-weight:600;max-width:80px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hbtn{width:34px;height:34px;border-radius:10px;background:var(--card);border:1px solid var(--border);display:flex;align-items:center;justify-content:center;cursor:pointer;transition:all .15s;flex-shrink:0}
+.hbtn:active{transform:scale(.9)}
+.hbtn.dep{border-color:rgba(16,185,129,.4)}.hbtn.dep:active{background:rgba(16,185,129,.15)}
+.hbtn.wit{border-color:rgba(239,68,68,.4)}.hbtn.wit:active{background:rgba(239,68,68,.15)}
+.hbtn svg{width:16px;height:16px}
+
+/* ── BOTTOM NAV ── */
+.bnav{display:flex;background:var(--bg2);border-top:1px solid var(--border);padding:6px 0 max(6px,env(safe-area-inset-bottom));flex-shrink:0}
+.ni{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;cursor:pointer;padding:4px 0;transition:all .15s}
+.ni svg{width:22px;height:22px;stroke:var(--muted);transition:stroke .15s}
+.ni span{font-size:9px;color:var(--muted);font-weight:700;letter-spacing:.5px;transition:color .15s}
+.ni.active svg{stroke:var(--neon);filter:drop-shadow(0 0 5px var(--ng))}
+.ni.active span{color:var(--neon)}
+.ni:active{transform:scale(.88)}
+
+/* ── MODALS ── */
+.mo{display:none;position:fixed;inset:0;z-index:100;background:rgba(0,0,0,.78);backdrop-filter:blur(5px);align-items:flex-end}
+.mo.open{display:flex;animation:fi .18s}
+.mbox{width:100%;background:var(--bg2);border-top:1px solid var(--border);border-radius:20px 20px 0 0;padding:16px;max-height:87vh;overflow-y:auto;position:relative;animation:su .28s cubic-bezier(.16,1,.3,1)}
+.mbox::-webkit-scrollbar{display:none}
+.mhandle{width:36px;height:4px;background:var(--border);border-radius:2px;margin:0 auto 16px}
+.mclose{position:absolute;top:14px;right:14px;width:30px;height:30px;border-radius:50%;background:var(--card2);border:1px solid var(--border);display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:16px;color:var(--muted2)}
+@keyframes fi{from{opacity:0}to{opacity:1}}
+@keyframes su{from{transform:translateY(100%)}to{transform:translateY(0)}}
+
+/* ── CONFIRM ── */
+.cov{display:none;position:fixed;inset:0;z-index:300;background:rgba(0,0,0,.85);backdrop-filter:blur(6px);align-items:center;justify-content:center;padding:20px}
+.cov.open{display:flex;animation:fi .18s}
+.cbox{background:var(--bg2);border:1px solid var(--border);border-radius:18px;padding:24px;width:100%;max-width:310px;text-align:center}
+.ctitle{font-family:var(--fp);font-size:8px;color:var(--neon);margin-bottom:12px;letter-spacing:.5px}
+.cmsg{font-size:14px;color:var(--text);line-height:1.6;margin-bottom:20px;white-space:pre-line}
+.cbtns{display:flex;gap:10px}
+.cyes{flex:1;padding:12px;background:linear-gradient(135deg,var(--red),#b91c1c);border:none;border-radius:10px;font-family:var(--fp);font-size:7px;color:#fff;cursor:pointer}
+.cno{flex:1;padding:12px;background:var(--card);border:1px solid var(--border);border-radius:10px;font-family:var(--fp);font-size:7px;color:var(--muted2);cursor:pointer}
+
+/* ── HOME ── */
+.balcard{background:linear-gradient(135deg,var(--card),#1a0000);border:1px solid var(--border);border-radius:16px;padding:16px;position:relative;overflow:hidden}
+.balcard::before{content:'';position:absolute;top:-30px;right:-30px;width:100px;height:100px;background:radial-gradient(circle,rgba(192,0,13,.2),transparent 70%);border-radius:50%}
+.blabel{font-size:11px;color:var(--muted2);font-weight:600;letter-spacing:1px;text-transform:uppercase;margin-bottom:4px}
+.bval{font-family:var(--fp);font-size:15px;color:var(--gold);text-shadow:0 0 12px var(--gg)}
+.busd{font-size:12px;color:var(--muted2);margin-top:4px}
+.rankbadge{position:absolute;top:12px;right:12px;background:linear-gradient(135deg,var(--accent),var(--accent2));border-radius:20px;padding:4px 10px;font-size:8px;font-family:var(--fp);color:#fff;box-shadow:0 0 12px rgba(192,0,13,.5)}
+
+.playz{border-radius:16px;overflow:hidden;position:relative;min-height:165px;display:flex;align-items:center;justify-content:center}
+.pbg{position:absolute;inset:0;background:linear-gradient(135deg,#080808,#1a0000,#0a0808)}
+.pdots{position:absolute;inset:0;background-image:radial-gradient(circle,rgba(255,34,51,.22) 1px,transparent 1px);background-size:24px 24px;opacity:.5}
+.pover{position:absolute;inset:0;backdrop-filter:blur(1px);background:rgba(0,0,0,.3)}
+.pcont{position:relative;z-index:2;display:flex;flex-direction:column;align-items:center;gap:14px}
+.pbtn{background:linear-gradient(135deg,var(--accent),var(--accent2));border:none;border-radius:12px;padding:12px 32px;font-family:var(--fp);font-size:10px;color:#fff;cursor:pointer;letter-spacing:1px;box-shadow:0 0 20px rgba(192,0,13,.55),0 4px 16px rgba(0,0,0,.4);transition:all .15s;position:relative;overflow:hidden}
+.pbtn::before{content:'';position:absolute;inset:0;background:linear-gradient(to bottom,rgba(255,255,255,.1),transparent);border-radius:12px}
+.pbtn:active{transform:scale(.95)}
+.psoon{font-size:8px;color:var(--muted);font-family:var(--fp)}
+
+.iblock,.tut{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:14px}
+.tut{border-color:rgba(192,0,13,.3)}
+.stitle{font-family:var(--fp);font-size:7px;color:var(--neon);margin-bottom:12px;letter-spacing:.5px}
+.stitle.gold{color:var(--gold)}
+.irow{display:flex;gap:10px;margin-bottom:8px;align-items:flex-start}
+.iico{width:32px;height:32px;border-radius:8px;background:var(--card2);border:1px solid var(--border);display:flex;align-items:center;justify-content:center;font-size:15px;flex-shrink:0;overflow:hidden}
+.iico img{width:100%;height:100%;object-fit:cover}
+.itxt strong{display:block;font-size:13px;font-weight:700;margin-bottom:2px}
+.itxt span{font-size:11px;color:var(--muted2);line-height:1.4}
+.step{display:flex;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--border)}
+.step:last-child{border-bottom:none}
+.snum{width:28px;height:28px;border-radius:8px;background:linear-gradient(135deg,var(--accent),var(--accent2));display:flex;align-items:center;justify-content:center;font-family:var(--fp);font-size:8px;color:#fff;flex-shrink:0}
+.stxt{font-size:13px;font-weight:700}.ssub{font-size:11px;color:var(--muted2);margin-top:2px}
+
+/* ── SHOP ── */
+.fbar{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:12px 14px}
+.ftitle{font-size:11px;color:var(--muted2);font-weight:700;text-transform:uppercase;letter-spacing:.8px;margin-bottom:10px}
+.pinputs{display:flex;gap:8px;align-items:center}
+.pinput{flex:1;background:var(--bg2);border:1px solid var(--border);border-radius:8px;padding:7px 10px;color:var(--text);font-family:var(--ff);font-size:13px;outline:none;min-width:0}
+.pinput:focus{border-color:var(--accent)}
+.pinput.err{border-color:var(--red)}
+.psep{color:var(--muted);font-size:12px}
+.ftags{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.tag{padding:5px 12px;border-radius:20px;font-size:11px;font-weight:600;background:var(--bg2);border:1px solid var(--border);color:var(--muted2);cursor:pointer;transition:all .15s;white-space:nowrap}
+.tag.active{background:var(--accent);border-color:var(--accent);color:#fff}
+.tag:active{transform:scale(.94)}
+.sgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.icard{background:var(--card);border:1px solid var(--border);border-radius:14px;overflow:hidden;cursor:pointer;transition:all .15s;position:relative}
+.icard:active{transform:scale(.96)}
+.icard.rare{border-color:rgba(220,0,20,.4)}.icard.epic{border-color:rgba(245,158,11,.5)}
+.imwrap{background:var(--card2);aspect-ratio:1;display:flex;align-items:center;justify-content:center;position:relative;overflow:hidden}
+.imwrap img{width:68%;height:68%;object-fit:contain;image-rendering:pixelated}
+.imwrap .noimg{font-size:36px}
+.rarity{position:absolute;top:6px;right:6px;font-size:8px;font-weight:700;padding:2px 7px;border-radius:10px;text-transform:uppercase;letter-spacing:.5px}
+.rarity.common{background:rgba(100,116,139,.25);color:var(--muted2);border:1px solid var(--muted)}
+.rarity.rare{background:rgba(192,0,13,.25);color:var(--neon);border:1px solid var(--accent)}
+.rarity.epic{background:rgba(245,158,11,.25);color:var(--gold);border:1px solid var(--gold)}
+.iinfo{padding:10px}
+.iname{font-size:12px;font-weight:700;margin-bottom:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.iprice{font-family:var(--fp);font-size:8px;color:var(--gold);text-shadow:0 0 8px var(--gg)}
+
+/* item modal */
+.miimg{text-align:center;margin:6px 0 14px}
+.miimg img{width:96px;height:96px;object-fit:contain;image-rendering:pixelated}
+.miname{font-family:var(--fp);font-size:10px;color:var(--neon);margin-bottom:8px;text-align:center}
+.miprice{font-family:var(--fp);font-size:13px;color:var(--gold);text-align:center;margin-bottom:14px;text-shadow:0 0 12px var(--gg)}
+.mistats{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px}
+.sbox{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:10px;text-align:center}
+.slabel{font-size:10px;color:var(--muted2);margin-bottom:3px}
+.svalue{font-size:14px;font-weight:700}
+.midesc{font-size:13px;color:var(--muted2);line-height:1.6;margin-bottom:14px;background:var(--card);border-radius:10px;padding:12px}
+.buybtn{width:100%;padding:14px;background:linear-gradient(135deg,var(--accent),var(--accent2));border:none;border-radius:12px;font-family:var(--fp);font-size:9px;color:#fff;cursor:pointer;letter-spacing:1px;box-shadow:0 0 18px rgba(192,0,13,.4);transition:all .15s}
+.buybtn:active{transform:scale(.97)}
+.buybtn:disabled{opacity:.45;cursor:not-allowed;transform:none}
+
+/* ── UPGRADE ── */
+.chdr{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:14px;display:flex;justify-content:space-between;align-items:center}
+.ctitle2{font-family:var(--fp);font-size:8px;color:var(--neon)}
+.cwlabel{font-size:10px;color:var(--muted2)}
+.cwval{font-family:var(--fp);font-size:10px;color:var(--gold);text-shadow:0 0 8px var(--gg)}
+.sellbtn{margin-top:6px;background:rgba(239,68,68,.12);border:1px solid rgba(239,68,68,.35);border-radius:8px;padding:5px 12px;font-size:11px;font-weight:700;color:var(--red);cursor:pointer;transition:all .15s}
+.sellbtn:active{background:rgba(239,68,68,.25)}
+.uzone{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.uslots{display:flex;flex-direction:column;gap:8px;flex:1}
+.eslot{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:10px;display:flex;gap:8px;align-items:center;cursor:pointer;transition:all .15s}
+.eslot:active{border-color:var(--accent);background:var(--card2)}
+.sico{width:36px;height:36px;border-radius:8px;background:var(--card2);border:1px solid var(--border);display:flex;align-items:center;justify-content:center;overflow:hidden;flex-shrink:0}
+.sico img{width:80%;height:80%;object-fit:contain;image-rendering:pixelated}
+.sico .se{font-size:18px}
+.sinf{flex:1;min-width:0}
+.sslabel{font-size:9px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px}
+.ssname{font-size:11px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ssstat{font-size:10px;color:var(--green)}
+/* character display */
+.cdisp{position:relative;width:130px;height:170px;flex-shrink:0;margin:0 auto}
+.clayer{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;image-rendering:pixelated;transition:opacity .25s}
+.cpwr{text-align:center;font-family:var(--fp);font-size:7px;color:var(--neon);margin-top:6px}
+.cpwr span{color:var(--gold)}
+
+/* inventory modal */
+.invgrid{display:flex;flex-direction:column;gap:8px;margin-top:12px}
+.invitem{display:flex;gap:10px;align-items:center;background:var(--card);border:1px solid var(--border);border-radius:10px;padding:10px;cursor:pointer;transition:all .15s}
+.invitem:active{border-color:var(--accent)}
+.invitem.eq{border-color:rgba(16,185,129,.45)}
+.invico{width:40px;height:40px;border-radius:8px;background:var(--card2);border:1px solid var(--border);display:flex;align-items:center;justify-content:center;overflow:hidden;flex-shrink:0}
+.invico img{width:80%;height:80%;object-fit:contain;image-rendering:pixelated}
+.invname{font-size:13px;font-weight:700}
+.invstat{font-size:11px;color:var(--neon)}
+.invbadge{font-size:9px;color:var(--green);background:rgba(16,185,129,.1);border:1px solid rgba(16,185,129,.3);border-radius:4px;padding:1px 5px;margin-top:2px;display:inline-block}
+.invempty{text-align:center;padding:22px;color:var(--muted2);font-size:13px;line-height:1.7}
+
+/* ── SETTINGS ── */
+.profcard{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:16px;display:flex;flex-direction:column;align-items:center;gap:10px;margin-bottom:16px}
+.profav{width:70px;height:70px;border-radius:50%;border:3px solid var(--accent);background:var(--card2);display:flex;align-items:center;justify-content:center;font-size:28px;overflow:hidden}
+.profav img{width:100%;height:100%;object-fit:cover;border-radius:50%}
+.profname{font-size:18px;font-weight:700}
+.profrank{background:linear-gradient(135deg,var(--accent),var(--accent2));border-radius:20px;padding:4px 14px;font-size:9px;font-family:var(--fp);color:#fff;box-shadow:0 0 12px rgba(192,0,13,.4)}
+.stgrid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;width:100%}
+.stcard{background:var(--bg2);border:1px solid var(--border);border-radius:10px;padding:10px;text-align:center}
+.stval{font-family:var(--fp);font-size:9px;color:var(--neon)}
+.stlab{font-size:10px;color:var(--muted2);margin-top:4px}
+.setlabel{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;font-weight:700;padding:0 4px;margin-bottom:8px}
+.setitem{display:flex;align-items:center;gap:12px;background:var(--card);border:1px solid var(--border);border-radius:12px;padding:14px;cursor:pointer;transition:all .15s;margin-bottom:6px}
+.setitem:active{background:var(--card2)}
+.setico{width:36px;height:36px;border-radius:10px;background:var(--card2);border:1px solid var(--border);display:flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0}
+.settitle{font-size:14px;font-weight:700}
+.setsub{font-size:11px;color:var(--muted2);margin-top:2px}
+.chev{color:var(--muted);font-size:16px}
+.togrow{display:flex;align-items:center;gap:12px;background:var(--card);border:1px solid var(--border);border-radius:12px;padding:14px;margin-bottom:6px}
+.toglabel{flex:1;font-size:14px;font-weight:700}
+.tog{width:44px;height:24px;border-radius:12px;background:var(--border);position:relative;cursor:pointer;transition:background .25s}
+.tog.on{background:var(--accent)}
+.tog::after{content:'';position:absolute;top:2px;left:2px;width:20px;height:20px;border-radius:50%;background:#fff;transition:transform .25s;box-shadow:0 1px 4px rgba(0,0,0,.3)}
+.tog.on::after{transform:translateX(20px)}
+
+/* ── SIDE MENU ── */
+.smenu{position:fixed;inset:0;z-index:200;display:none}
+.smenu.open{display:block}
+.sbdrop{position:absolute;inset:0;background:rgba(0,0,0,.6);backdrop-filter:blur(3px)}
+.spanel{position:absolute;left:0;top:0;bottom:0;width:75%;max-width:275px;background:var(--bg2);border-right:1px solid var(--border);display:flex;flex-direction:column;animation:slr .28s cubic-bezier(.16,1,.3,1)}
+@keyframes slr{from{transform:translateX(-100%)}to{transform:translateX(0)}}
+.shdr{padding:20px 16px 14px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:12px}
+.sav{width:48px;height:48px;border-radius:50%;border:2px solid var(--accent);background:var(--card2);display:flex;align-items:center;justify-content:center;font-size:22px;overflow:hidden;flex-shrink:0}
+.sav img{width:100%;height:100%;object-fit:cover;border-radius:50%}
+.sname{font-size:15px;font-weight:700}.sid{font-size:11px;color:var(--muted2);margin-top:2px}
+.sbal{margin:8px;padding:12px;background:var(--card);border:1px solid var(--border);border-radius:12px}
+.sballabel{font-size:10px;color:var(--muted2);margin-bottom:4px}
+.sbalval{font-family:var(--fp);font-size:11px;color:var(--gold);text-shadow:0 0 8px var(--gg)}
+.sitems{flex:1;padding:12px 8px;overflow-y:auto}
+.si{display:flex;align-items:center;gap:12px;padding:12px 10px;border-radius:12px;cursor:pointer;transition:all .15s;margin-bottom:4px}
+.si:active{background:var(--card)}
+.si svg{width:20px;height:20px;stroke:var(--muted2);flex-shrink:0}
+.si span{font-size:14px;font-weight:600}
+.ssep{height:1px;background:var(--border);margin:8px 10px}
+
+/* ── PAYMENT ── */
+.ptabs{display:flex;border:1px solid var(--border);border-radius:10px;overflow:hidden;margin-bottom:16px}
+.ptab{flex:1;padding:10px;text-align:center;font-size:13px;font-weight:700;cursor:pointer;background:var(--card2);color:var(--muted2);transition:all .15s}
+.ptab.active{background:var(--accent);color:#fff}
+.plabel{font-size:11px;color:var(--muted2);margin-bottom:6px;font-weight:600}
+.pinp{width:100%;background:var(--bg);border:1px solid var(--border);border-radius:10px;padding:12px 14px;color:var(--text);font-family:var(--ff);font-size:15px;outline:none;transition:border .15s;margin-bottom:12px}
+.pinp:focus{border-color:var(--accent)}.pinp.err{border-color:var(--red)}
+.pamts{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:16px}
+.pa{padding:7px 14px;border-radius:8px;background:var(--card2);border:1px solid var(--border);font-size:12px;font-weight:700;color:var(--muted2);cursor:pointer;transition:all .15s}
+.pa:active{background:var(--accent);border-color:var(--accent);color:#fff}
+.tcbtn{width:100%;padding:13px;background:linear-gradient(135deg,#0088cc,#005fa3);border:none;border-radius:12px;font-size:14px;font-weight:700;color:#fff;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;margin-bottom:8px;transition:all .15s;box-shadow:0 0 14px rgba(0,136,204,.3)}
+.tcbtn:active{transform:scale(.97)}.tcbtn:disabled{opacity:.55;cursor:not-allowed;transform:none}
+.por{text-align:center;font-size:11px;color:var(--muted);margin:8px 0}
+.psbmt{width:100%;padding:13px;background:linear-gradient(135deg,var(--green),#059669);border:none;border-radius:12px;font-family:var(--fp);font-size:8px;color:#fff;cursor:pointer;box-shadow:0 0 14px rgba(16,185,129,.3);transition:all .15s}
+.psbmt:active{transform:scale(.97)}.psbmt:disabled{opacity:.5;cursor:not-allowed;transform:none}
+.psbmt.r{background:linear-gradient(135deg,var(--red),#b91c1c);box-shadow:0 0 14px rgba(239,68,68,.3)}
+.pnote{font-size:11px;color:var(--muted2);text-align:center;margin-top:10px;line-height:1.6}
+.addrbox{background:var(--card);border:1px solid var(--accent);border-radius:10px;padding:12px;margin-bottom:12px;font-family:monospace;font-size:11px;color:var(--neon);word-break:break-all;text-align:center;cursor:pointer;user-select:all}
+.addrlabel{font-size:10px;color:var(--muted2);margin-bottom:6px;text-align:center}
+.balrow{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:12px;margin-bottom:14px}
+
+/* ── TOAST ── */
+.toast{position:fixed;top:66px;left:50%;transform:translateX(-50%) translateY(-16px);background:var(--card2);border:1px solid var(--border);border-radius:12px;padding:10px 18px;font-size:13px;font-weight:600;z-index:998;opacity:0;transition:all .25s;pointer-events:none;max-width:calc(100vw - 28px);text-align:center;word-break:break-word}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+.toast.ok{border-color:rgba(16,185,129,.5);color:var(--green)}
+.toast.er{border-color:rgba(239,68,68,.5);color:var(--red)}
+</style>
+</head>
+<body>
+
+<!-- LOADER -->
+<div id="loader"><div class="ld-logo">MINE-LOUGE</div><div class="ld-spin"></div></div>
+
+<div id="app" style="display:none">
+
+<!-- ══ HOME ══ -->
+<div class="screen active" id="home">
+  <div class="hd">
+    <div class="hd-menu" onclick="openMenu()"><svg width="16" height="16" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="2" y1="4" x2="16" y2="4"/><line x1="2" y1="9" x2="16" y2="9"/><line x1="2" y1="14" x2="16" y2="14"/></svg></div>
+    <div class="hd-logo"><span class="lm">MINE</span><span class="ld2">-</span><span class="ll">LOUGE</span></div>
+    <div class="hd-r">
+      <div class="hbtn dep" onclick="openDep()"><svg viewBox="0 0 20 20" fill="none" stroke="#10b981" stroke-width="2"><path d="M10 3v10M6 9l4 4 4-4"/><path d="M3 17h14"/></svg></div>
+      <div class="hbtn wit" onclick="openWit()"><svg viewBox="0 0 20 20" fill="none" stroke="#ef4444" stroke-width="2"><path d="M10 17V7M6 11l4-4 4 4"/><path d="M3 3h14"/></svg></div>
+      <div class="av" id="av0">🧙</div>
+      <div class="uname" id="un0">Player</div>
+    </div>
+  </div>
+  <div class="scroll" style="padding:14px;display:flex;flex-direction:column;gap:13px">
+    <div class="balcard">
+      <div class="rankbadge" id="rankBadge">BRONZE</div>
+      <div class="blabel">БАЛАНС</div>
+      <div class="bval" id="balVal">0.00 TON</div>
+      <div class="busd" id="balUsd">≈ $0.00</div>
+    </div>
+    <div class="playz">
+      <div class="pbg"></div><div class="pdots"></div><div class="pover"></div>
+      <div class="pcont">
+        <div style="width:78px;height:98px;position:relative">
+          <img id="ph_base"   src="assets/characters/base.png"           style="position:absolute;inset:0;width:100%;height:100%;object-fit:contain;image-rendering:pixelated" onerror="this.style.opacity=0" alt="">
+          <img id="ph_chest"  src="assets/characters/chest_default.png"  style="position:absolute;inset:0;width:100%;height:100%;object-fit:contain;image-rendering:pixelated" onerror="this.style.opacity=0" alt="">
+          <img id="ph_helmet" src="assets/characters/helmet_default.png" style="position:absolute;inset:0;width:100%;height:100%;object-fit:contain;image-rendering:pixelated" onerror="this.style.opacity=0" alt="">
+          <img id="ph_boots"  src="assets/characters/boots_default.png"  style="position:absolute;inset:0;width:100%;height:100%;object-fit:contain;image-rendering:pixelated" onerror="this.style.opacity=0" alt="">
+          <img id="ph_weapon" src="assets/characters/weapon_default.png" style="position:absolute;inset:0;width:100%;height:100%;object-fit:contain;image-rendering:pixelated" onerror="this.style.opacity=0" alt="">
+        </div>
+        <button class="pbtn" onclick="toast('Скоро!','er')">▶ ИГРАТЬ</button>
+        <div class="psoon">В разработке</div>
+      </div>
+    </div>
+    <div class="iblock">
+      <div class="stitle">📢 ИНФОРМАЦИЯ</div>
+      <div class="irow"><div class="iico">⚔️</div><div class="itxt"><strong>Бои 1v1</strong><span>Сражайся с игроками и зарабатывай TON. Победа — 90% от ставки!</span></div></div>
+      <div class="irow"><div class="iico">🎁</div><div class="itxt"><strong>Кейсы</strong><span>Открывай кейсы и получай редкую снарягу для усиления персонажа.</span></div></div>
+      <div class="irow"><div class="iico">📊</div><div class="itxt"><strong>Ранги</strong><span>Больше побед — выше ранг и эксклюзивные бонусы.</span></div></div>
+    </div>
+    <div class="tut">
+      <div class="stitle gold">🎮 КАК ИГРАТЬ</div>
+      <div class="step"><div class="snum">1</div><div><div class="stxt">Пополни баланс</div><div class="ssub">TON через кошелёк или перевод</div></div></div>
+      <div class="step"><div class="snum">2</div><div><div class="stxt">Собери персонажа</div><div class="ssub">Купи снарягу в Магазине</div></div></div>
+      <div class="step"><div class="snum">3</div><div><div class="stxt">Сразись и заработай</div><div class="ssub">Побеждай, копи TON, выводи</div></div></div>
+    </div>
+    <div style="height:6px"></div>
+  </div>
+</div>
+
+<!-- ══ SHOP ══ -->
+<div class="screen" id="shop">
+  <div class="hd">
+    <div class="hd-menu" onclick="openMenu()"><svg width="16" height="16" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="2" y1="4" x2="16" y2="4"/><line x1="2" y1="9" x2="16" y2="9"/><line x1="2" y1="14" x2="16" y2="14"/></svg></div>
+    <div class="hd-logo"><span class="lm">MINE</span><span class="ld2">-</span><span class="ll">LOUGE</span></div>
+    <div class="hd-r">
+      <div class="hbtn dep" onclick="openDep()"><svg viewBox="0 0 20 20" fill="none" stroke="#10b981" stroke-width="2"><path d="M10 3v10M6 9l4 4 4-4"/><path d="M3 17h14"/></svg></div>
+      <div class="hbtn wit" onclick="openWit()"><svg viewBox="0 0 20 20" fill="none" stroke="#ef4444" stroke-width="2"><path d="M10 17V7M6 11l4-4 4 4"/><path d="M3 3h14"/></svg></div>
+      <div class="av" id="av1">🧙</div>
+    </div>
+  </div>
+  <div class="scroll">
+    <div style="padding:13px 13px 0">
+      <div class="fbar">
+        <div class="ftitle">ФИЛЬТРЫ</div>
+        <div class="pinputs"><input class="pinput" id="pmin" type="number" min="0" placeholder="От TON" oninput="renderShop()"><span class="psep">—</span><input class="pinput" id="pmax" type="number" min="0" placeholder="До TON" oninput="renderShop()"></div>
+        <div class="ftags">
+          <div class="tag active" data-t="all" onclick="setTag(this)">Все</div>
+          <div class="tag" data-t="weapon" onclick="setTag(this)">Оружие</div>
+          <div class="tag" data-t="armor" onclick="setTag(this)">Броня</div>
+          <div class="tag" data-t="accessory" onclick="setTag(this)">Аксессуар</div>
+        </div>
+      </div>
+    </div>
+    <div style="padding:10px 13px"><div class="sgrid" id="shopGrid"></div></div>
+    <div style="height:8px"></div>
+  </div>
+</div>
+
+<!-- ══ UPGRADE ══ -->
+<div class="screen" id="upgrade">
+  <div class="hd">
+    <div class="hd-menu" onclick="openMenu()"><svg width="16" height="16" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="2" y1="4" x2="16" y2="4"/><line x1="2" y1="9" x2="16" y2="9"/><line x1="2" y1="14" x2="16" y2="14"/></svg></div>
+    <div class="hd-logo"><span class="lm">MINE</span><span class="ld2">-</span><span class="ll">LOUGE</span></div>
+    <div class="hd-r">
+      <div class="hbtn dep" onclick="openDep()"><svg viewBox="0 0 20 20" fill="none" stroke="#10b981" stroke-width="2"><path d="M10 3v10M6 9l4 4 4-4"/><path d="M3 17h14"/></svg></div>
+      <div class="hbtn wit" onclick="openWit()"><svg viewBox="0 0 20 20" fill="none" stroke="#ef4444" stroke-width="2"><path d="M10 17V7M6 11l4-4 4 4"/><path d="M3 3h14"/></svg></div>
+    </div>
+  </div>
+  <div class="scroll" style="padding:13px;display:flex;flex-direction:column;gap:11px">
+    <div class="chdr">
+      <div><div class="ctitle2">ТВОЙ ПЕРСОНАЖ</div><div style="font-size:11px;color:var(--muted2);margin-top:3px">Суммарная стоимость снаряги</div></div>
+      <div style="text-align:right"><div class="cwlabel">Стоимость</div><div class="cwval" id="charWorth">0.00 TON</div><div class="sellbtn" onclick="confirmSell()">Продать всё</div></div>
+    </div>
+    <div class="uzone">
+      <!-- left -->
+      <div class="uslots">
+        <div class="eslot" onclick="openInv('weapon')">
+          <div class="sico"><img id="si_weapon" src="" onerror="this.style.display='none';document.getElementById('se_weapon').style.display='flex'" alt=""><span class="se" id="se_weapon">⚔️</span></div>
+          <div class="sinf"><div class="sslabel">Оружие</div><div class="ssname" id="sn_weapon">Кулаки</div><div class="ssstat" id="ss_weapon">ATK +5</div></div>
+        </div>
+        <div class="eslot" onclick="openInv('helmet')">
+          <div class="sico"><img id="si_helmet" src="" onerror="this.style.display='none';document.getElementById('se_helmet').style.display='flex'" alt=""><span class="se" id="se_helmet">🪖</span></div>
+          <div class="sinf"><div class="sslabel">Шлем</div><div class="ssname" id="sn_helmet">Без шлема</div><div class="ssstat" id="ss_helmet">DEF +0</div></div>
+        </div>
+      </div>
+      <!-- center char -->
+      <div style="display:flex;flex-direction:column;align-items:center">
+        <div class="cdisp">
+          <img class="clayer" id="cl_base"   src="assets/characters/base.png"           onerror="this.style.opacity=0" alt="">
+          <img class="clayer" id="cl_chest"  src="assets/characters/chest_default.png"  onerror="this.style.opacity=0" alt="">
+          <img class="clayer" id="cl_helmet" src="assets/characters/helmet_default.png" onerror="this.style.opacity=0" alt="">
+          <img class="clayer" id="cl_boots"  src="assets/characters/boots_default.png"  onerror="this.style.opacity=0" alt="">
+          <img class="clayer" id="cl_weapon" src="assets/characters/weapon_default.png" onerror="this.style.opacity=0" alt="">
+        </div>
+        <div class="cpwr">⚡ PWR <span id="pwrVal">10</span></div>
+      </div>
+      <!-- right -->
+      <div class="uslots">
+        <div class="eslot" onclick="openInv('chest')">
+          <div class="sico"><img id="si_chest" src="" onerror="this.style.display='none';document.getElementById('se_chest').style.display='flex'" alt=""><span class="se" id="se_chest">🛡️</span></div>
+          <div class="sinf"><div class="sslabel">Броня</div><div class="ssname" id="sn_chest">Рубаха</div><div class="ssstat" id="ss_chest">DEF +3</div></div>
+        </div>
+        <div class="eslot" onclick="openInv('boots')">
+          <div class="sico"><img id="si_boots" src="" onerror="this.style.display='none';document.getElementById('se_boots').style.display='flex'" alt=""><span class="se" id="se_boots">👟</span></div>
+          <div class="sinf"><div class="sslabel">Обувь</div><div class="ssname" id="sn_boots">Босиком</div><div class="ssstat" id="ss_boots">SPD +2</div></div>
+        </div>
+      </div>
+    </div>
+    <div style="height:6px"></div>
+  </div>
+</div>
+
+<!-- ══ SETTINGS ══ -->
+<div class="screen" id="settings">
+  <div class="hd">
+    <div class="hd-menu" onclick="openMenu()"><svg width="16" height="16" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="2" y1="4" x2="16" y2="4"/><line x1="2" y1="9" x2="16" y2="9"/><line x1="2" y1="14" x2="16" y2="14"/></svg></div>
+    <div class="hd-logo"><span class="lm">MINE</span><span class="ld2">-</span><span class="ll">LOUGE</span></div>
+    <div class="hd-r"><div class="av" id="av3">🧙</div></div>
+  </div>
+  <div class="scroll" style="padding:13px">
+    <div class="profcard">
+      <div class="profav" id="bigAv">🧙</div>
+      <div class="profname" id="profName">Player</div>
+      <div class="profrank" id="profRank">BRONZE</div>
+      <div class="stgrid">
+        <div class="stcard"><div class="stval" id="st0">0</div><div class="stlab">Боёв</div></div>
+        <div class="stcard"><div class="stval" id="st1">0</div><div class="stlab">Потрачено</div></div>
+        <div class="stcard"><div class="stval" id="st2">0</div><div class="stlab">Выведено</div></div>
+      </div>
+    </div>
+    <div class="setlabel">АККАУНТ</div>
+    <div class="setitem" id="walletRow" onclick="connectWallet()">
+      <div class="setico">💎</div><div style="flex:1"><div class="settitle" id="walTitle">Подключить кошелёк TON</div><div class="setsub" id="walSub">Для пополнения и вывода</div></div><div class="chev">›</div>
+    </div>
+    <div class="setitem" onclick="toast('Скоро!')">
+      <div class="setico">📊</div><div style="flex:1"><div class="settitle">История транзакций</div><div class="setsub">Все пополнения и выводы</div></div><div class="chev">›</div>
+    </div>
+    <div class="setlabel" style="margin-top:12px">УВЕДОМЛЕНИЯ</div>
+    <div class="togrow"><div class="toglabel">Push-уведомления</div><div class="tog on" onclick="this.classList.toggle('on')"></div></div>
+    <div class="togrow"><div class="toglabel">Звуки в игре</div><div class="tog on" onclick="this.classList.toggle('on')"></div></div>
+    <div class="setlabel" style="margin-top:12px">ПОДДЕРЖКА</div>
+    <div class="setitem" onclick="openSupport()">
+      <div class="setico">💬</div><div style="flex:1"><div class="settitle">Написать в поддержку</div><div class="setsub" id="suppSub">@Support</div></div><div class="chev">›</div>
+    </div>
+    <div class="setitem" onclick="toast('v0.1.0')">
+      <div class="setico">ℹ️</div><div style="flex:1"><div class="settitle">О приложении</div><div class="setsub">Версия 0.1.0</div></div><div class="chev">›</div>
+    </div>
+    <div style="height:10px"></div>
+  </div>
+</div>
+
+<!-- BOTTOM NAV -->
+<div class="bnav">
+  <div class="ni active" id="ni-home" onclick="goTo('home')"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg><span>Главная</span></div>
+  <div class="ni" id="ni-shop" onclick="goTo('shop')"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2L3 6v14a2 2 0 002 2h14a2 2 0 002-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 01-8 0"/></svg><span>Магазин</span></div>
+  <div class="ni" id="ni-upgrade" onclick="goTo('upgrade')"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M20 21a8 8 0 10-16 0"/></svg><span>Персонаж</span></div>
+  <div class="ni" id="ni-settings" onclick="goTo('settings')"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83-2.83l.06-.06A1.65 1.65 0 004.68 15a1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06A1.65 1.65 0 009 4.68a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06A1.65 1.65 0 0019.4 9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z"/></svg><span>Настройки</span></div>
+</div>
+</div><!-- #app -->
+
+<!-- SIDE MENU -->
+<div class="smenu" id="sideMenu">
+  <div class="sbdrop" onclick="closeMenu()"></div>
+  <div class="spanel">
+    <div class="shdr"><div class="sav" id="sav">🧙</div><div><div class="sname" id="smName">Player</div><div class="sid" id="smId">ID: #000000</div></div></div>
+    <div class="sbal"><div class="sballabel">Баланс</div><div class="sbalval" id="smBal">0.00 TON</div></div>
+    <div class="sitems">
+      <div class="si" onclick="closeMenu();goTo('home')"><svg viewBox="0 0 24 24" fill="none" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z"/></svg><span>Главная</span></div>
+      <div class="si" onclick="closeMenu();goTo('shop')"><svg viewBox="0 0 24 24" fill="none" stroke-width="2"><path d="M6 2L3 6v14a2 2 0 002 2h14a2 2 0 002-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/></svg><span>Магазин</span></div>
+      <div class="si" onclick="closeMenu();goTo('upgrade')"><svg viewBox="0 0 24 24" fill="none" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M20 21a8 8 0 10-16 0"/></svg><span>Персонаж</span></div>
+      <div class="ssep"></div>
+      <div class="si" onclick="closeMenu();openDep()"><svg viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="2"><path d="M12 3v12M8 11l4 4 4-4"/><path d="M3 19h18"/></svg><span>Пополнить</span></div>
+      <div class="si" onclick="closeMenu();openWit()"><svg viewBox="0 0 24 24" fill="none" stroke="#ef4444" stroke-width="2"><path d="M12 19V7M8 11l4-4 4 4"/><path d="M3 5h18"/></svg><span>Вывести</span></div>
+      <div class="ssep"></div>
+      <div class="si" onclick="closeMenu();goTo('settings')"><svg viewBox="0 0 24 24" fill="none" stroke-width="2"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="9"/></svg><span>Настройки</span></div>
+    </div>
+  </div>
+</div>
+
+<!-- ITEM MODAL -->
+<div class="mo" id="itemMo"><div class="mbox">
+  <div class="mhandle"></div><div class="mclose" onclick="closeMo('itemMo')">✕</div>
+  <div class="miimg" id="miImg"></div>
+  <div class="miname" id="miName"></div>
+  <div class="miprice" id="miPrice"></div>
+  <div class="mistats" id="miStats"></div>
+  <div class="midesc" id="miDesc"></div>
+  <button class="buybtn" id="buyBtn" onclick="doBuy()">▶ КУПИТЬ</button>
+</div></div>
+
+<!-- INVENTORY MODAL -->
+<div class="mo" id="invMo"><div class="mbox">
+  <div class="mhandle"></div><div class="mclose" onclick="closeMo('invMo')">✕</div>
+  <div style="font-family:var(--fp);font-size:8px;color:var(--neon);margin-bottom:4px" id="invTitle">ВЫБЕРИ ПРЕДМЕТ</div>
+  <div style="font-size:12px;color:var(--muted2);margin-bottom:4px">Нажми чтобы экипировать</div>
+  <div class="invgrid" id="invList"></div>
+</div></div>
+
+<!-- DEPOSIT MODAL -->
+<div class="mo" id="depMo"><div class="mbox">
+  <div class="mhandle"></div><div class="mclose" onclick="closeMo('depMo')">✕</div>
+  <div style="font-family:var(--fp);font-size:9px;color:var(--green);margin-bottom:14px">ПОПОЛНИТЬ</div>
+  <div class="ptabs">
+    <div class="ptab active" onclick="ptab(this,'dtc')">TON Connect</div>
+    <div class="ptab" onclick="ptab(this,'dman')">Ручной перевод</div>
+  </div>
+  <div id="dtc">
+    <button class="tcbtn" id="tcBtn" onclick="tcDeposit()">💎 Подключить и оплатить</button>
+    <div class="por">— или введите сумму —</div>
+    <div class="plabel">Сумма TON (мин. <span id="dminLbl">0.5</span>)</div>
+    <input class="pinp" id="dAmt" type="number" min="0.1" step="0.1" placeholder="0.00">
+    <div class="pamts">
+      <div class="pa" onclick="sAmt('dAmt',1)">1</div><div class="pa" onclick="sAmt('dAmt',5)">5</div>
+      <div class="pa" onclick="sAmt('dAmt',10)">10</div><div class="pa" onclick="sAmt('dAmt',50)">50</div>
+    </div>
+    <button class="psbmt" id="depBtn" onclick="doDeposit()">▶ ПОПОЛНИТЬ</button>
+  </div>
+  <div id="dman" style="display:none">
+    <div class="addrlabel">Переведи TON на этот адрес (нажми — скопировать):</div>
+    <div class="addrbox" id="rcvAddr" onclick="copyAddr()">—</div>
+    <div class="plabel">Ваш кошелёк TON (откуда)</div>
+    <input class="pinp" id="dWallet" type="text" placeholder="UQ...">
+    <div class="plabel">Сумма TON</div>
+    <input class="pinp" id="dAmt2" type="number" min="0.1" step="0.1" placeholder="0.00">
+    <button class="psbmt" onclick="doManualDep()">▶ ОТПРАВИТЬ ЗАЯВКУ</button>
+    <div class="pnote">Заявка уйдёт администратору. Зачисление в течение 30 мин после подтверждения транзакции.</div>
+  </div>
+</div></div>
+
+<!-- WITHDRAW MODAL -->
+<div class="mo" id="witMo"><div class="mbox">
+  <div class="mhandle"></div><div class="mclose" onclick="closeMo('witMo')">✕</div>
+  <div style="font-family:var(--fp);font-size:9px;color:var(--red);margin-bottom:14px">ВЫВОД</div>
+  <div class="balrow"><div class="plabel">Доступно</div><div style="font-family:var(--fp);font-size:13px;color:var(--gold)" id="availBal">0.00 TON</div></div>
+  <div class="plabel">Кошелёк TON (куда)</div>
+  <input class="pinp" id="wWallet" type="text" placeholder="UQ...">
+  <div class="plabel">Сумма TON (мин. <span id="wminLbl">1</span>)</div>
+  <input class="pinp" id="wAmt" type="number" min="0.1" step="0.1" placeholder="0.00">
+  <div class="pamts">
+    <div class="pa" onclick="sAmt('wAmt',1)">1</div><div class="pa" onclick="sAmt('wAmt',5)">5</div><div class="pa" onclick="sAmt('wAmt',10)">10</div>
+  </div>
+  <button class="psbmt r" id="witBtn" onclick="doWithdraw()">▶ ОТПРАВИТЬ ЗАЯВКУ</button>
+  <div class="pnote">Заявки обрабатываются администратором до 24 часов.</div>
+</div></div>
+
+<!-- CONFIRM DIALOG -->
+<div class="cov" id="confOv">
+  <div class="cbox">
+    <div class="ctitle" id="confTitle">ПОДТВЕРЖДЕНИЕ</div>
+    <div class="cmsg" id="confMsg"></div>
+    <div class="cbtns"><button class="cno" onclick="resolveConf(false)">ОТМЕНА</button><button class="cyes" onclick="resolveConf(true)">ПОДТВЕРДИТЬ</button></div>
+  </div>
+</div>
+
+<!-- TOAST -->
+<div class="toast" id="toastEl"></div>
+
+<script>
+// ══════════════════════════════════════════════════════════
+//  HELPERS
+// ══════════════════════════════════════════════════════════
+const e=s=>String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+const $ =id=>document.getElementById(id);
+const st=(id,v)=>{const el=$(id);if(el)el.textContent=v??''};
+// Integer milliton math — avoids 0.1+0.2 float bugs
+const toM=v=>Math.round(parseFloat(v)*1000)||0;
+const frM=m=>m/1000;
+const fmtT=m=>{const v=frM(m);return v%1===0?v.toFixed(0)+'.00':v.toFixed(2)};
+
+// ══════════════════════════════════════════════════════════
+//  CONFIRM (native confirm() crashes in Telegram WebApp)
+// ══════════════════════════════════════════════════════════
+let _cr=null;
+function mlConfirm(msg,title='ПОДТВЕРЖДЕНИЕ'){
+  return new Promise(r=>{
+    _cr=r;
+    $('confTitle').textContent=title;
+    $('confMsg').textContent=msg;
+    $('confOv').classList.add('open');
+  });
+}
+function resolveConf(v){$('confOv').classList.remove('open');if(_cr){_cr(v);_cr=null}}
+
+// ══════════════════════════════════════════════════════════
+//  CONFIG — validate & sanitize
+// ══════════════════════════════════════════════════════════
+const CFG=(()=>{
+  const c=window.ML_CONFIG;
+  if(!c)throw new Error('ML_CONFIG not found — check config/config.js');
+  c.ITEMS=(c.ITEMS||[]).map(it=>({
+    ...it,
+    id:   parseInt(it.id)||0,
+    name: String(it.name||'').slice(0,60),
+    desc: String(it.desc||'').slice(0,300),
+    image:String(it.image||'').replace(/['"<>]/g,''),
+    charLayer:String(it.charLayer||'').replace(/[^a-z0-9_\-]/gi,''),
+    price:Math.max(0,parseFloat(it.price)||0),
+    atk:Math.max(0,parseInt(it.atk)||0),
+    def:Math.max(0,parseInt(it.def)||0),
+    spd:parseInt(it.spd)||0,
+    type:['weapon','armor','accessory'].includes(it.type)?it.type:'weapon',
+    slot:['weapon','chest','helmet','boots'].includes(it.slot)?it.slot:'weapon',
+    rarity:['common','rare','epic'].includes(it.rarity)?it.rarity:'common',
+  }));
+  return c;
+})();
+
+// ══════════════════════════════════════════════════════════
+//  STATE
+// ══════════════════════════════════════════════════════════
+const SK='ml_v4';
+function defState(){
+  return{balM:0,name:'Player',userId:null,avatarUrl:null,
+         battles:0,wins:0,spentM:0,withdrawnM:0,
+         inventory:[],equip:JSON.parse(JSON.stringify(CFG.DEFAULT_EQUIP||{}))};
+}
+let S=loadS();
+function loadS(){
+  try{
+    const raw=localStorage.getItem(SK);
+    if(!raw)return defState();
+    const s=JSON.parse(raw);
+    const ds=defState();
+    s.balM=Math.max(0,parseInt(s.balM)||0);
+    s.spentM=Math.max(0,parseInt(s.spentM)||0);
+    s.withdrawnM=Math.max(0,parseInt(s.withdrawnM)||0);
+    s.battles=Math.max(0,parseInt(s.battles)||0);
+    s.wins=Math.max(0,parseInt(s.wins)||0);
+    s.name=String(s.name||'Player').slice(0,50);
+    const knownIds=new Set(CFG.ITEMS.map(i=>i.id));
+    s.inventory=Array.isArray(s.inventory)?s.inventory.filter(i=>knownIds.has(i.id)).slice(0,200):[];
+    if(typeof s.equip!=='object'||!s.equip)s.equip=ds.equip;
+    ['weapon','chest','helmet','boots'].forEach(sl=>{if(!s.equip[sl])s.equip[sl]=ds.equip[sl]||null;});
+    return{...ds,...s};
+  }catch{return defState();}
+}
+function save(){try{localStorage.setItem(SK,JSON.stringify(S));}catch{toast('Ошибка сохранения','er');}}
+
+// ══════════════════════════════════════════════════════════
+//  INIT
+// ══════════════════════════════════════════════════════════
+let tonUI=null, connWallet=null, buyLock=false, notifyBusy=false;
+window.addEventListener('load',async()=>{
+  try{
+    // labels
+    st('dminLbl',CFG.MIN_DEPOSIT||0.5);
+    st('wminLbl',CFG.MIN_WITHDRAW||1);
+    const rcv=CFG.RECEIVING_WALLET||'';
+    st('rcvAddr',rcv||'Настройте RECEIVING_WALLET в config.js');
+    st('suppSub','@'+(CFG.BOT_USERNAME||'MineLouge_Bot')+'_Support');
+
+    // Telegram
+    const tg=window.Telegram?.WebApp;
+    if(tg){
+      tg.ready();tg.expand();
+      tg.setHeaderColor?.('#0e0e0e');
+      tg.setBackgroundColor?.('#080808');
+      const u=tg.initDataUnsafe?.user;
+      if(u){
+        if(!S.userId){S.userId=u.id;S.name=[u.first_name,u.last_name].filter(Boolean).join(' ').slice(0,50)||'Player';save();}
+        if(u.photo_url)S.avatarUrl=u.photo_url;
+      }
+    }
+
+    // TON Connect
+    const murl=CFG.TON_MANIFEST_URL||'';
+    if(murl&&!murl.includes('твой-домен')){
+      try{tonUI=new TON_CONNECT_UI.TonConnectUI({manifestUrl:murl});tonUI.onStatusChange(w=>{connWallet=w;updateWalletUI();});}
+      catch(ex){console.warn('TON Connect:',ex);}
+    }
+
+    renderUI();
+    renderShop();
+  }catch(ex){console.error(ex);toast('Ошибка загрузки','er');}
+  finally{$('loader').classList.add('gone');$('app').style.display='flex';}
+});
+
+// ══════════════════════════════════════════════════════════
+//  RENDER UI
+// ══════════════════════════════════════════════════════════
+function renderUI(){
+  const rank=getRank();
+  const balTON=fmtT(S.balM)+' TON';
+  const avHTML=S.avatarUrl?`<img src="${e(S.avatarUrl)}" alt="" onerror="this.parentElement.textContent='🧙'">`:'🧙';
+  ['av0','av1','av3','sav','bigAv'].forEach(id=>{const el=$(id);if(el)el.innerHTML=avHTML;});
+  st('un0',S.name);st('profName',S.name);st('smName',S.name);
+  st('smId','ID: #'+String(S.userId||'000000').slice(-6));
+  ['rankBadge','profRank'].forEach(id=>st(id,rank));
+  st('balVal',balTON);
+  st('balUsd','≈ $'+(frM(S.balM)*5.3).toFixed(2));
+  st('smBal',balTON);st('availBal',balTON);
+  st('st0',S.battles);st('st1',fmtT(S.spentM));st('st2',fmtT(S.withdrawnM));
+  renderEquip();
+}
+function getRank(){
+  const ranks=CFG.RANKS||[{name:'BRONZE',min:0}];
+  let r=ranks[0];
+  for(const rk of ranks)if((S.wins||0)>=rk.min)r=rk;
+  return r.name;
+}
+
+// ══════════════════════════════════════════════════════════
+//  CHARACTER LAYERS
+// ══════════════════════════════════════════════════════════
+function setLayer(slot,layer){
+  const p='assets/characters/'+layer+'.png';
+  const el=$('cl_'+slot);
+  if(el){el.src=p;el.style.opacity='1';el.onerror=()=>{el.style.opacity='0';};}
+  const ph=$('ph_'+slot);
+  if(ph){ph.src=p;ph.onerror=()=>{ph.style.opacity='0';};ph.onload=()=>{ph.style.opacity='1';};}
+}
+const SLOT_CFG={
+  weapon:{label:'Оружие',emoji:'⚔️',sk:'atk',sl:'ATK'},
+  helmet:{label:'Шлем',  emoji:'🪖',sk:'def',sl:'DEF'},
+  chest: {label:'Броня', emoji:'🛡️',sk:'def',sl:'DEF'},
+  boots: {label:'Обувь', emoji:'👟',sk:'spd',sl:'SPD'},
+};
+function renderEquip(){
+  let pwr=0,worth=0;
+  // base layer
+  const base=$('cl_base');if(base){base.src='assets/characters/base.png';base.style.opacity='1';base.onerror=()=>{base.style.opacity='0';};}
+  const phb=$('ph_base');if(phb){phb.src='assets/characters/base.png';phb.onerror=()=>{phb.style.opacity='0';};phb.onload=()=>{phb.style.opacity='1';};}
+
+  Object.entries(SLOT_CFG).forEach(([slot,cfg])=>{
+    const eq=S.equip[slot]||(CFG.DEFAULT_EQUIP||{})[slot]||{};
+    const layer=eq.charLayer||slot+'_default';
+    st('sn_'+slot,eq.name||cfg.label);
+    st('ss_'+slot,cfg.sl+' +'+(eq[cfg.sk]||0));
+    const imgEl=$('si_'+slot),emoEl=$('se_'+slot);
+    if(eq.image&&imgEl){
+      imgEl.src=eq.image;imgEl.style.display='block';
+      imgEl.onerror=()=>{imgEl.style.display='none';if(emoEl){emoEl.style.display='flex';emoEl.textContent=cfg.emoji;}};
+      if(emoEl)emoEl.style.display='none';
+    }else{
+      if(imgEl)imgEl.style.display='none';
+      if(emoEl){emoEl.style.display='flex';emoEl.textContent=cfg.emoji;}
+    }
+    setLayer(slot,layer);
+    pwr+=(eq.atk||0)+(eq.def||0)+(eq.spd||0);
+    if(eq.price)worth+=toM(eq.price);
+  });
+  st('pwrVal',10+pwr);
+  st('charWorth',fmtT(worth)+' TON');
+}
+
+// ══════════════════════════════════════════════════════════
+//  SHOP
+// ══════════════════════════════════════════════════════════
+let activeTag='all';
+function renderShop(){
+  const minV=parseFloat($('pmin')?.value)||0;
+  const maxV=parseFloat($('pmax')?.value)||Infinity;
+  const items=CFG.ITEMS.filter(i=>(activeTag==='all'||i.type===activeTag)&&i.price>=minV&&i.price<=maxV);
+  const grid=$('shopGrid');if(!grid)return;
+  if(!items.length){grid.innerHTML=`<div style="grid-column:1/-1;text-align:center;padding:28px;color:var(--muted2);font-size:13px">Нет предметов</div>`;return;}
+  const RL={common:'Обычный',rare:'Редкий',epic:'Эпик'};
+  grid.innerHTML=items.map(it=>`
+    <div class="icard ${e(it.rarity)}" data-id="${it.id}">
+      <div class="imwrap">
+        <img src="${e(it.image)}" alt="${e(it.name)}" onerror="this.style.display='none'">
+        <div class="rarity ${e(it.rarity)}">${RL[it.rarity]||it.rarity}</div>
+      </div>
+      <div class="iinfo"><div class="iname">${e(it.name)}</div><div class="iprice">${it.price} TON</div></div>
+    </div>`).join('');
+  grid.querySelectorAll('.icard').forEach(c=>c.addEventListener('click',()=>openItem(+c.dataset.id)));
+}
+function setTag(el){document.querySelectorAll('.tag').forEach(t=>t.classList.remove('active'));el.classList.add('active');activeTag=el.dataset.t;renderShop();}
+
+// ══════════════════════════════════════════════════════════
+//  ITEM MODAL
+// ══════════════════════════════════════════════════════════
+let curItemId=null;
+function openItem(id){
+  const it=CFG.ITEMS.find(i=>i.id===id);if(!it)return;
+  curItemId=id;buyLock=false;
+  $('miImg').innerHTML=`<img src="${e(it.image)}" alt="${e(it.name)}" style="width:96px;height:96px;object-fit:contain;image-rendering:pixelated" onerror="this.style.opacity=0">`;
+  st('miName',it.name);st('miPrice',it.price+' TON');st('miDesc',it.desc);
+  const stats=[];
+  if(it.atk)stats.push({l:'Атака',v:'+'+it.atk});
+  if(it.def)stats.push({l:'Защита',v:'+'+it.def});
+  if(it.spd)stats.push({l:'Скорость',v:(it.spd>0?'+':'')+it.spd});
+  stats.push({l:'Слот',v:{weapon:'Оружие',chest:'Броня',helmet:'Шлем',boots:'Обувь'}[it.slot]||it.slot});
+  stats.push({l:'Редкость',v:{common:'Обычный',rare:'Редкий',epic:'Эпик'}[it.rarity]||it.rarity});
+  $('miStats').innerHTML=stats.map(s=>`<div class="sbox"><div class="slabel">${e(s.l)}</div><div class="svalue">${e(s.v)}</div></div>`).join('');
+  const btn=$('buyBtn');
+  const canAfford=S.balM>=toM(it.price);
+  btn.disabled=!canAfford;
+  btn.textContent=canAfford?'▶ КУПИТЬ':'❌ НЕТ СРЕДСТВ';
+  openMo('itemMo');
+}
+function doBuy(){
+  if(buyLock)return;
+  const it=CFG.ITEMS.find(i=>i.id===curItemId);if(!it)return;
+  const pm=toM(it.price);
+  if(S.balM<pm){toast('Недостаточно баланса!','er');return;}
+  buyLock=true;
+  const btn=$('buyBtn');btn.disabled=true;btn.textContent='...';
+  S.balM-=pm;S.spentM+=pm;
+  const uid=(window.crypto?.randomUUID?.())||(Date.now().toString(36)+Math.random().toString(36).slice(2));
+  S.inventory.push({...it,uid});
+  save();renderUI();closeMo('itemMo');
+  toast(it.name+' куплен!','ok');
+}
+
+// ══════════════════════════════════════════════════════════
+//  INVENTORY / EQUIP
+// ══════════════════════════════════════════════════════════
+let curSlot=null;
+const SLOT_TYPES={weapon:['weapon'],chest:['armor','accessory'],helmet:['armor'],boots:['armor']};
+const SLOT_LABELS={weapon:'ОРУЖИЕ',chest:'БРОНЯ',helmet:'ШЛЕМ',boots:'ОБУВЬ'};
+function openInv(slot){
+  curSlot=slot;
+  st('invTitle',SLOT_LABELS[slot]||slot.toUpperCase());
+  const allowed=SLOT_TYPES[slot]||['armor'];
+  const items=S.inventory.filter(i=>allowed.includes(i.type));
+  const list=$('invList');list.innerHTML='';
+  if(!items.length){
+    list.innerHTML=`<div class="invempty">🎒 Пусто!<br><br>Купи снарягу в <b>Магазине</b> или открой кейс.</div>`;
+  }else{
+    const eqUid=S.equip[slot]?.uid;
+    items.forEach(it=>{
+      const div=document.createElement('div');
+      div.className='invitem'+(it.uid===eqUid?' eq':'');
+      div.innerHTML=`
+        <div class="invico"><img src="${e(it.image)}" alt="" onerror="this.style.opacity=0" style="width:80%;height:80%;object-fit:contain;image-rendering:pixelated"></div>
+        <div>
+          <div class="invname">${e(it.name)}</div>
+          <div class="invstat">ATK +${it.atk||0} DEF +${it.def||0} SPD +${it.spd||0}</div>
+          ${it.uid===eqUid?'<div class="invbadge">✓ Экипирован</div>':''}
+        </div>`;
+      div.addEventListener('click',()=>doEquip(it.uid,slot));
+      list.appendChild(div);
+    });
+  }
+  openMo('invMo');
+}
+function doEquip(uid,slot){
+  const it=S.inventory.find(i=>i.uid===uid);if(!it)return;
+  S.equip[slot]={...it};save();renderEquip();closeMo('invMo');
+  toast(it.name+' экипирован!','ok');
+}
+async function confirmSell(){
+  const ok=await mlConfirm('Продать всю снарягу кроме базовой?\nВы получите 70% от стоимости.','ПРОДАТЬ ВСЁ?');
+  if(!ok)return;
+  let totalM=0;
+  S.inventory.forEach(it=>{if(it.price)totalM+=Math.floor(toM(it.price)*0.7);});
+  S.inventory=[];
+  S.equip=JSON.parse(JSON.stringify(CFG.DEFAULT_EQUIP||{}));
+  S.balM+=totalM;save();renderUI();
+  toast(totalM>0?'Продано за '+fmtT(totalM)+' TON':'Нечего продавать','ok');
+}
+
+// ══════════════════════════════════════════════════════════
+//  PAYMENT — DEPOSIT
+// ══════════════════════════════════════════════════════════
+function openDep(){renderUI();openMo('depMo');}
+async function tcDeposit(){
+  const amtS=$('dAmt')?.value;const amt=parseFloat(amtS);
+  const min=CFG.MIN_DEPOSIT||0.5;
+  if(!amtS||isNaN(amt)||amt<min){toast('Минимум '+min+' TON','er');$('dAmt')?.classList.add('err');return;}
+  $('dAmt')?.classList.remove('err');
+  if(!tonUI){toast('TON Connect не настроен. Заполните config.js','er');return;}
+  if(!connWallet){try{await tonUI.openModal();}catch{}return;}
+  const btn=$('tcBtn');btn.disabled=true;btn.textContent='⏳ Ожидание...';
+  try{
+    const nano=(BigInt(Math.round(amt*1e6))*1000n).toString();
+    await tonUI.sendTransaction({validUntil:Math.floor(Date.now()/1000)+600,messages:[{address:CFG.RECEIVING_WALLET,amount:nano}]});
+    await notify(`💰 TON CONNECT ПОПОЛНЕНИЕ\nПользователь: ${S.name} (${S.userId})\nСумма: ${amt} TON\nКошелёк: ${connWallet.account.address}`);
+    S.balM+=toM(amt);S.spentM+=toM(amt);save();renderUI();
+    closeMo('depMo');toast('Пополнено на '+amt+' TON!','ok');
+  }catch(ex){
+    const msg=String(ex?.message||'');
+    toast(msg.includes('cancel')||msg.includes('reject')?'Транзакция отменена':'Ошибка транзакции','er');
+  }finally{btn.disabled=false;btn.textContent='💎 Подключить и оплатить';}
+}
+async function doDeposit(){
+  if(tonUI&&connWallet){await tcDeposit();return;}
+  const amtS=$('dAmt')?.value;const amt=parseFloat(amtS);
+  const min=CFG.MIN_DEPOSIT||0.5;
+  if(!amtS||isNaN(amt)||amt<min){toast('Минимум '+min+' TON','er');$('dAmt')?.classList.add('err');return;}
+  $('dAmt')?.classList.remove('err');
+  const btn=$('depBtn');btn.disabled=true;
+  await notify(`💰 ЗАЯВКА ПОПОЛНЕНИЯ\nПользователь: ${S.name} (${S.userId})\nСумма: ${amt} TON`);
+  btn.disabled=false;closeMo('depMo');
+  toast('Заявка отправлена! Ожидайте зачисления.','ok');
+}
+async function doManualDep(){
+  const wal=$('dWallet')?.value.trim();const amtS=$('dAmt2')?.value;const amt=parseFloat(amtS);
+  const min=CFG.MIN_DEPOSIT||0.5;
+  if(!wal||wal.length<10){toast('Введите корректный адрес кошелька','er');$('dWallet')?.classList.add('err');return;}
+  $('dWallet')?.classList.remove('err');
+  if(!amtS||isNaN(amt)||amt<min){toast('Минимум '+min+' TON','er');$('dAmt2')?.classList.add('err');return;}
+  $('dAmt2')?.classList.remove('err');
+  await notify(`💰 РУЧНОЕ ПОПОЛНЕНИЕ\nПользователь: ${S.name} (${S.userId})\nОткуда: ${wal}\nСумма: ${amt} TON\nАдрес: ${CFG.RECEIVING_WALLET||'—'}`);
+  closeMo('depMo');toast('Заявка отправлена! Зачисление через 30 мин.','ok');
+}
+function copyAddr(){
+  const a=CFG.RECEIVING_WALLET||'';if(!a)return;
+  navigator.clipboard?.writeText(a).then(()=>toast('Адрес скопирован!','ok')).catch(()=>{});
+}
+
+// ══════════════════════════════════════════════════════════
+//  PAYMENT — WITHDRAW
+// ══════════════════════════════════════════════════════════
+function openWit(){renderUI();openMo('witMo');}
+async function doWithdraw(){
+  const wal=$('wWallet')?.value.trim();const amtS=$('wAmt')?.value;const amt=parseFloat(amtS);
+  const min=CFG.MIN_WITHDRAW||1;const amtM=toM(amt);
+  if(!wal||wal.length<10){toast('Введите корректный адрес кошелька','er');$('wWallet')?.classList.add('err');return;}
+  $('wWallet')?.classList.remove('err');
+  if(!amtS||isNaN(amt)||amt<min){toast('Минимум '+min+' TON','er');$('wAmt')?.classList.add('err');return;}
+  $('wAmt')?.classList.remove('err');
+  if(S.balM<amtM){toast('Недостаточно средств','er');return;}
+  const ok=await mlConfirm(`Вывести ${amt} TON на\n${wal.slice(0,14)}...?`,'ПОДТВЕРДИТЬ ВЫВОД');
+  if(!ok)return;
+  const btn=$('witBtn');btn.disabled=true;
+  S.balM-=amtM;S.withdrawnM+=amtM;save();renderUI();
+  const sent=await notify(`💸 ЗАЯВКА ВЫВОДА\nПользователь: ${S.name} (${S.userId})\nКуда: ${wal}\nСумма: ${amt} TON\nОстаток: ${fmtT(S.balM)} TON`);
+  if(sent===false){
+    S.balM+=amtM;S.withdrawnM-=amtM;save();renderUI();
+    toast('Ошибка связи. Попробуйте позже.','er');btn.disabled=false;return;
+  }
+  btn.disabled=false;closeMo('witMo');toast('Заявка на вывод отправлена!','ok');
+}
+
+// ══════════════════════════════════════════════════════════
+//  NOTIFY ADMIN (rate-limited)
+// ══════════════════════════════════════════════════════════
+async function notify(text){
+  const tok=CFG.BOT_TOKEN,cid=CFG.ADMIN_CHAT_ID;
+  if(!tok||tok==='ВАШ_BOT_TOKEN_ЗДЕСЬ'||!cid||cid==='123456789')return true;
+  if(notifyBusy)return true;
+  notifyBusy=true;
+  try{
+    const r=await fetch(`https://api.telegram.org/bot${tok}/sendMessage`,{
+      method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({chat_id:cid,text:text.slice(0,4000)})
+    });
+    return r.ok;
+  }catch{return false;}
+  finally{setTimeout(()=>{notifyBusy=false;},2000);}
+}
+
+// ══════════════════════════════════════════════════════════
+//  WALLET CONNECT
+// ══════════════════════════════════════════════════════════
+async function connectWallet(){
+  if(!tonUI){toast('TON Connect не настроен — заполните config.js','er');return;}
+  try{await tonUI.openModal();}catch{toast('Ошибка подключения','er');}
+}
+function updateWalletUI(){
+  const addr=connWallet?.account?.address;
+  if(addr){
+    st('walTitle','✅ Кошелёк подключён');
+    st('walSub',addr.slice(0,8)+'...'+addr.slice(-6));
+  }else{
+    st('walTitle','Подключить кошелёк TON');
+    st('walSub','Для пополнения и вывода');
+  }
+}
+
+// ══════════════════════════════════════════════════════════
+//  NAV / MENU / MODALS
+// ══════════════════════════════════════════════════════════
+function goTo(id){
+  if(!['home','shop','upgrade','settings'].includes(id))return;
+  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+  document.querySelectorAll('.ni').forEach(n=>n.classList.remove('active'));
+  $(id)?.classList.add('active');
+  $('ni-'+id)?.classList.add('active');
+}
+function openMenu(){$('sideMenu').classList.add('open');}
+function closeMenu(){$('sideMenu').classList.remove('open');}
+function openMo(id){$(id)?.classList.add('open');}
+function closeMo(id){$(id)?.classList.remove('open');}
+function ptab(el,show){
+  el.closest('.ptabs')?.querySelectorAll('.ptab').forEach(t=>t.classList.remove('active'));
+  el.classList.add('active');
+  ['dtc','dman'].forEach(id=>{const d=$(id);if(d)d.style.display=id===show?'block':'none';});
+}
+function sAmt(id,v){const el=$(id);if(el){el.value=v;el.classList.remove('err');}}
+function openSupport(){
+  const un=(CFG.BOT_USERNAME||'MineLouge_Bot')+'_Support';
+  const url='https://t.me/'+un;
+  window.Telegram?.WebApp?.openTelegramLink?.(url)||window.open(url,'_blank');
+}
+document.addEventListener('click',ev=>{if(ev.target.classList.contains('mo'))closeMo(ev.target.id);});
+
+// ══════════════════════════════════════════════════════════
+//  TOAST
+// ══════════════════════════════════════════════════════════
+let _tt;
+function toast(msg,type=''){
+  const el=$('toastEl');if(!el)return;
+  el.textContent=String(msg).slice(0,100);
+  el.className='toast'+(type?' '+type:'');
+  requestAnimationFrame(()=>el.classList.add('show'));
+  clearTimeout(_tt);_tt=setTimeout(()=>el.classList.remove('show'),2800);
+}
+</script>
+</body>
+</html>
